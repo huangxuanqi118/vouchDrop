@@ -1,0 +1,226 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user profile, store credit balance, AMOE streak, and risk status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "email": { "type": "string", "description": "User email address" },
+        "storeCreditCents": { "type": "integer", "description": "Available store credit balance in cents" },
+        "amoeStreakDays": { "type": "integer", "description": "Consecutive daily AMOE check-in days" },
+        "lastAmoeCheckInDate": { "type": "string", "description": "ISO date of last AMOE check-in" },
+        "accountStatus": { "type": "string", "enum": ["ACTIVE", "FROZEN"] },
+        "riskScore": { "type": "integer", "description": "Computed fraud risk score 0..100" },
+        "deviceIntegrity": { "type": "string", "enum": ["VERIFIED", "FLAGGED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "email", "storeCreditCents", "amoeStreakDays", "lastAmoeCheckInDate", "accountStatus", "riskScore", "deviceIntegrity", "createdAt", "updatedAt"]
+    },
+    "DropRound": {
+      "title": "DropRound",
+      "description": "Promotional sweepstakes prize round backed by voucher packs and AMOE free entries.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "category": { "type": "string" },
+        "imageKey": { "type": "string" },
+        "msrpCents": { "type": "integer" },
+        "procurementCostCents": { "type": "integer" },
+        "voucherPackPriceCents": { "type": "integer" },
+        "voucherCreditCents": { "type": "integer" },
+        "ticketsPerPack": { "type": "integer" },
+        "totalShares": { "type": "integer" },
+        "soldShares": { "type": "integer" },
+        "perUserCap": { "type": "integer" },
+        "roundNumber": { "type": "integer" },
+        "autoRestock": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["ACTIVE", "PENDING_REVEAL", "REVEALED"] },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "HIDDEN"] },
+        "valueA": { "type": "integer" },
+        "valueB": { "type": "integer" },
+        "externalSourceLabel": { "type": "string" },
+        "externalSourceUrl": { "type": "string" },
+        "winningTicketNumber": { "type": "integer" },
+        "winnerUserId": { "type": "string" },
+        "winnerAlias": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "subtitle", "category", "imageKey", "msrpCents", "procurementCostCents", "voucherPackPriceCents", "voucherCreditCents", "ticketsPerPack", "totalShares", "soldShares", "perUserCap", "roundNumber", "autoRestock", "status", "visibility", "valueA", "valueB", "externalSourceLabel", "externalSourceUrl", "winningTicketNumber", "winnerUserId", "winnerAlias", "createdAt", "updatedAt"]
+    },
+    "AuditRecord": {
+      "title": "AuditRecord",
+      "description": "Public millisecond timestamp participation record used to compute Value A.",
+      "type": "object",
+      "properties": {
+        "roundId": { "type": "string" },
+        "userId": { "type": "string" },
+        "alias": { "type": "string" },
+        "ticketNumber": { "type": "integer" },
+        "timestampDisplay": { "type": "string" },
+        "timeFactorValue": { "type": "integer" },
+        "entryMethod": { "type": "string", "enum": ["VOUCHER_PACK", "AMOE_DAILY", "AMOE_FORM", "AMOE_SHOWCASE"] },
+        "auditVisibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roundId", "userId", "alias", "ticketNumber", "timestampDisplay", "timeFactorValue", "entryMethod", "auditVisibility", "createdAt"]
+    },
+    "UserEntry": {
+      "title": "UserEntry",
+      "description": "User's participation record and ticket range for a round.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "roundId": { "type": "string" },
+        "roundTitle": { "type": "string" },
+        "imageKey": { "type": "string" },
+        "entryMethod": { "type": "string", "enum": ["VOUCHER_PACK", "AMOE_DAILY", "AMOE_FORM", "AMOE_SHOWCASE"] },
+        "ticketStart": { "type": "integer" },
+        "ticketCount": { "type": "integer" },
+        "creditGrantedCents": { "type": "integer" },
+        "paidCents": { "type": "integer" },
+        "status": { "type": "string", "enum": ["ONGOING", "PENDING_REVEAL", "WON", "NOT_WON", "CLAIMED", "VOIDED"] },
+        "winningTicketNumber": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "roundId", "roundTitle", "imageKey", "entryMethod", "ticketStart", "ticketCount", "creditGrantedCents", "paidCents", "status", "winningTicketNumber", "createdAt", "updatedAt"]
+    },
+    "StoreItem": {
+      "title": "StoreItem",
+      "description": "Self-operated merchandise redeemable via Store Credits.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "imageKey": { "type": "string" },
+        "creditCostCents": { "type": "integer" },
+        "stockCount": { "type": "integer" },
+        "catalogVisibility": { "type": "string", "enum": ["PUBLIC", "HIDDEN"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "category", "imageKey", "creditCostCents", "stockCount", "catalogVisibility", "createdAt", "updatedAt"]
+    },
+    "StoreOrder": {
+      "title": "StoreOrder",
+      "description": "Merchandise redemption order paid with Store Credits.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "itemId": { "type": "string" },
+        "itemTitle": { "type": "string" },
+        "imageKey": { "type": "string" },
+        "creditUsedCents": { "type": "integer" },
+        "shippingAddressSummary": { "type": "string" },
+        "status": { "type": "string", "enum": ["CONFIRMED", "SHIPPED", "DELIVERED"] },
+        "trackingNumber": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "itemId", "itemTitle", "imageKey", "creditUsedCents", "shippingAddressSummary", "status", "trackingNumber", "createdAt", "updatedAt"]
+    },
+    "PrizeClaim": {
+      "title": "PrizeClaim",
+      "description": "Winner fulfillment claim with overseas address and 17TRACK logistics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "entryId": { "type": "string" },
+        "roundId": { "type": "string" },
+        "roundTitle": { "type": "string" },
+        "claimType": { "type": "string", "enum": ["PHYSICAL_SHIPPING", "CREDIT_EXCHANGE"] },
+        "creditExchangeCents": { "type": "integer" },
+        "recipientName": { "type": "string" },
+        "phone": { "type": "string" },
+        "country": { "type": "string" },
+        "stateProvince": { "type": "string" },
+        "city": { "type": "string" },
+        "postalCode": { "type": "string" },
+        "streetAddress": { "type": "string" },
+        "carrier": { "type": "string" },
+        "trackingNumber": { "type": "string" },
+        "logisticsStatus": { "type": "string", "enum": ["PENDING_DISPATCH", "CUSTOMS_CLEARED", "IN_TRANSIT", "DELIVERED", "CREDITED"] },
+        "reviewSubmitted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "entryId", "roundId", "roundTitle", "claimType", "creditExchangeCents", "recipientName", "phone", "country", "stateProvince", "city", "postalCode", "streetAddress", "carrier", "trackingNumber", "logisticsStatus", "reviewSubmitted", "createdAt", "updatedAt"]
+    },
+    "CommunityReview": {
+      "title": "CommunityReview",
+      "description": "Verified winner unboxing showcase review.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "authorAlias": { "type": "string" },
+        "roundTitle": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "photoLabel": { "type": "string" },
+        "moderationStatus": { "type": "string", "enum": ["APPROVED", "HIDDEN"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "authorAlias", "roundTitle", "rating", "comment", "photoLabel", "moderationStatus", "createdAt"]
+    },
+    "RiskEvent": {
+      "title": "RiskEvent",
+      "description": "Admin anti-fraud, device integrity, and chargeback monitoring event.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userAlias": { "type": "string" },
+        "eventType": { "type": "string", "enum": ["VELOCITY_AMOE", "DEVICE_FINGERPRINT", "CHARGEBACK_DISPUTE", "MANUAL_REVIEW"] },
+        "severity": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "summary": { "type": "string" },
+        "resolution": { "type": "string", "enum": ["OPEN", "VOIDED_TICKETS", "ACCOUNT_FROZEN", "DISMISSED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userAlias", "eventType", "severity", "summary", "resolution", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account and store credit wallet."
+    },
+    "/users/{userId}/entries/{entryId}": {
+      "schema": { "$ref": "#/entities/UserEntry" },
+      "description": "User lucky ticket entries across drop rounds."
+    },
+    "/users/{userId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/StoreOrder" },
+      "description": "User credit store merchandise orders."
+    },
+    "/users/{userId}/claims/{claimId}": {
+      "schema": { "$ref": "#/entities/PrizeClaim" },
+      "description": "Winner fulfillment claims and overseas shipping details."
+    },
+    "/rounds/{roundId}": {
+      "schema": { "$ref": "#/entities/DropRound" },
+      "description": "Active and completed promotional drop rounds."
+    },
+    "/rounds/{roundId}/audit_records/{recordId}": {
+      "schema": { "$ref": "#/entities/AuditRecord" },
+      "description": "Public millisecond timestamp audit entries for Value A verification."
+    },
+    "/store_items/{itemId}": {
+      "schema": { "$ref": "#/entities/StoreItem" },
+      "description": "Credit Store self-operated merchandise catalog."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/CommunityReview" },
+      "description": "Verified winner unboxing reviews."
+    },
+    "/risk_events/{eventId}": {
+      "schema": { "$ref": "#/entities/RiskEvent" },
+      "description": "Admin anti-fraud and chargeback monitoring events."
+    }
+  }
+}

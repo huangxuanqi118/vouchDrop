@@ -1,0 +1,6 @@
+{
+  "name": "VouchDrop",
+  "description": "Voucher commerce, AMOE promotional drops, transparent draw audit, credit store, and operations dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

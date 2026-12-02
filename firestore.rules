@@ -1,0 +1,390 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        ('email_verified' in request.auth.token &&
+         request.auth.token.email_verified == true &&
+         'email' in request.auth.token &&
+         request.auth.token.email == 'mythgenious@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // 3. Entity Validators
+    function isValidUserAccount(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.email is string && data.email.size() <= 120 &&
+             data.storeCreditCents is int && data.storeCreditCents >= 0 && data.storeCreditCents <= 10000000 &&
+             data.amoeStreakDays is int && data.amoeStreakDays >= 0 && data.amoeStreakDays <= 3650 &&
+             data.lastAmoeCheckInDate is string && data.lastAmoeCheckInDate.size() <= 20 &&
+             data.accountStatus in ['ACTIVE', 'FROZEN'] &&
+             data.riskScore is int && data.riskScore >= 0 && data.riskScore <= 100 &&
+             data.deviceIntegrity in ['VERIFIED', 'FLAGGED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDropRound(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+             data.subtitle is string && data.subtitle.size() <= 160 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.imageKey is string && data.imageKey.size() >= 1 && data.imageKey.size() <= 60 &&
+             data.msrpCents is int && data.msrpCents > 0 && data.msrpCents <= 10000000 &&
+             data.procurementCostCents is int && data.procurementCostCents > 0 && data.procurementCostCents <= 10000000 &&
+             data.voucherPackPriceCents is int && data.voucherPackPriceCents >= 0 && data.voucherPackPriceCents <= 1000000 &&
+             data.voucherCreditCents is int && data.voucherCreditCents > 0 && data.voucherCreditCents <= 1000000 &&
+             data.ticketsPerPack is int && data.ticketsPerPack >= 1 && data.ticketsPerPack <= 20 &&
+             data.totalShares is int && data.totalShares >= 10 && data.totalShares <= 100000 &&
+             data.soldShares is int && data.soldShares >= 0 && data.soldShares <= data.totalShares &&
+             data.perUserCap is int && data.perUserCap >= 1 && data.perUserCap <= 100 &&
+             data.roundNumber is int && data.roundNumber >= 1 && data.roundNumber <= 100000 &&
+             data.autoRestock is bool &&
+             data.status in ['ACTIVE', 'PENDING_REVEAL', 'REVEALED'] &&
+             data.visibility in ['PUBLIC', 'HIDDEN'] &&
+             data.valueA is int && data.valueA >= 0 &&
+             data.valueB is int && data.valueB >= 0 &&
+             data.externalSourceLabel is string && data.externalSourceLabel.size() <= 120 &&
+             data.externalSourceUrl is string && data.externalSourceUrl.size() <= 300 &&
+             data.winningTicketNumber is int && data.winningTicketNumber >= 0 &&
+             data.winnerUserId is string && data.winnerUserId.size() <= 128 &&
+             data.winnerAlias is string && data.winnerAlias.size() <= 60 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAuditRecord(data, roundId) {
+      return data.roundId == roundId &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.alias is string && data.alias.size() >= 1 && data.alias.size() <= 40 &&
+             data.ticketNumber is int && data.ticketNumber >= 10000001 &&
+             data.timestampDisplay is string && data.timestampDisplay.size() >= 1 && data.timestampDisplay.size() <= 24 &&
+             data.timeFactorValue is int && data.timeFactorValue >= 0 && data.timeFactorValue <= 235959999 &&
+             data.entryMethod in ['VOUCHER_PACK', 'AMOE_DAILY', 'AMOE_FORM', 'AMOE_SHOWCASE'] &&
+             data.auditVisibility == 'PUBLIC' &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidUserEntry(data, userId) {
+      return data.userId == userId &&
+             data.roundId is string && data.roundId.size() >= 1 && data.roundId.size() <= 128 &&
+             data.roundTitle is string && data.roundTitle.size() >= 1 && data.roundTitle.size() <= 120 &&
+             data.imageKey is string && data.imageKey.size() >= 1 && data.imageKey.size() <= 60 &&
+             data.entryMethod in ['VOUCHER_PACK', 'AMOE_DAILY', 'AMOE_FORM', 'AMOE_SHOWCASE'] &&
+             data.ticketStart is int && data.ticketStart >= 10000001 &&
+             data.ticketCount is int && data.ticketCount >= 1 && data.ticketCount <= 20 &&
+             data.creditGrantedCents is int && data.creditGrantedCents >= 0 && data.creditGrantedCents <= 100000 &&
+             data.paidCents is int && data.paidCents >= 0 && data.paidCents <= 100000 &&
+             data.status in ['ONGOING', 'PENDING_REVEAL', 'WON', 'NOT_WON', 'CLAIMED', 'VOIDED'] &&
+             data.winningTicketNumber is int && data.winningTicketNumber >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStoreItem(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+             data.description is string && data.description.size() <= 300 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.imageKey is string && data.imageKey.size() >= 1 && data.imageKey.size() <= 60 &&
+             data.creditCostCents is int && data.creditCostCents > 0 && data.creditCostCents <= 1000000 &&
+             data.stockCount is int && data.stockCount >= 0 && data.stockCount <= 100000 &&
+             data.catalogVisibility in ['PUBLIC', 'HIDDEN'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStoreOrder(data, userId) {
+      return data.userId == userId &&
+             data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 128 &&
+             data.itemTitle is string && data.itemTitle.size() >= 1 && data.itemTitle.size() <= 120 &&
+             data.imageKey is string && data.imageKey.size() >= 1 && data.imageKey.size() <= 60 &&
+             data.creditUsedCents is int && data.creditUsedCents > 0 && data.creditUsedCents <= 1000000 &&
+             data.shippingAddressSummary is string && data.shippingAddressSummary.size() >= 1 && data.shippingAddressSummary.size() <= 300 &&
+             data.status in ['CONFIRMED', 'SHIPPED', 'DELIVERED'] &&
+             data.trackingNumber is string && data.trackingNumber.size() <= 64 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPrizeClaim(data, userId) {
+      return data.userId == userId &&
+             data.entryId is string && data.entryId.size() >= 1 && data.entryId.size() <= 128 &&
+             data.roundId is string && data.roundId.size() >= 1 && data.roundId.size() <= 128 &&
+             data.roundTitle is string && data.roundTitle.size() >= 1 && data.roundTitle.size() <= 120 &&
+             data.claimType in ['PHYSICAL_SHIPPING', 'CREDIT_EXCHANGE'] &&
+             data.creditExchangeCents is int && data.creditExchangeCents >= 0 && data.creditExchangeCents <= 10000000 &&
+             data.recipientName is string && data.recipientName.size() <= 80 &&
+             data.phone is string && data.phone.size() <= 32 &&
+             data.country is string && data.country.size() <= 64 &&
+             data.stateProvince is string && data.stateProvince.size() <= 64 &&
+             data.city is string && data.city.size() <= 64 &&
+             data.postalCode is string && data.postalCode.size() <= 24 &&
+             data.streetAddress is string && data.streetAddress.size() <= 200 &&
+             data.carrier is string && data.carrier.size() <= 64 &&
+             data.trackingNumber is string && data.trackingNumber.size() <= 64 &&
+             data.logisticsStatus in ['PENDING_DISPATCH', 'CUSTOMS_CLEARED', 'IN_TRANSIT', 'DELIVERED', 'CREDITED'] &&
+             data.reviewSubmitted is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidReview(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.authorAlias is string && data.authorAlias.size() >= 1 && data.authorAlias.size() <= 40 &&
+             data.roundTitle is string && data.roundTitle.size() >= 1 && data.roundTitle.size() <= 120 &&
+             data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+             data.comment is string && data.comment.size() >= 2 && data.comment.size() <= 400 &&
+             data.photoLabel is string && data.photoLabel.size() <= 200 &&
+             data.moderationStatus in ['APPROVED', 'HIDDEN'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidRiskEvent(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userAlias is string && data.userAlias.size() >= 1 && data.userAlias.size() <= 60 &&
+             data.eventType in ['VELOCITY_AMOE', 'DEVICE_FINGERPRINT', 'CHARGEBACK_DISPUTE', 'MANUAL_REVIEW'] &&
+             data.severity in ['LOW', 'MEDIUM', 'HIGH'] &&
+             data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 300 &&
+             data.resolution in ['OPEN', 'VOIDED_TICKETS', 'ACCOUNT_FROZEN', 'DISMISSED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // 4. Collection Rules
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && (isOwner(userId) || isAdmin()) && isValidId(userId);
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() && isValidId(userId) && isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().storeCreditCents == 500 &&
+                       incoming().amoeStreakDays == 0 &&
+                       incoming().accountStatus == 'ACTIVE' &&
+                       incoming().riskScore == 0 &&
+                       incoming().deviceIntegrity == 'VERIFIED' &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'storeCreditCents', 'amoeStreakDays', 'lastAmoeCheckInDate', 'accountStatus', 'riskScore', 'deviceIntegrity', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'storeCreditCents', 'amoeStreakDays', 'lastAmoeCheckInDate', 'accountStatus', 'riskScore', 'deviceIntegrity', 'createdAt', 'updatedAt']) &&
+                       isValidUserAccount(incoming());
+
+      allow update: if isSignedIn() && isValidId(userId) && isValidUserAccount(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() || (
+                           isOwner(userId) &&
+                           existing().accountStatus == 'ACTIVE' &&
+                           incoming().accountStatus == existing().accountStatus &&
+                           incoming().riskScore == existing().riskScore &&
+                           incoming().deviceIntegrity == existing().deviceIntegrity &&
+                           incoming().email == existing().email &&
+                           incoming().storeCreditCents <= existing().storeCreditCents + 10000 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'storeCreditCents', 'amoeStreakDays', 'lastAmoeCheckInDate', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidId(userId);
+
+      match /entries/{entryId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(entryId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(entryId) && isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'roundId', 'roundTitle', 'imageKey', 'entryMethod', 'ticketStart', 'ticketCount', 'creditGrantedCents', 'paidCents', 'status', 'winningTicketNumber', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'roundId', 'roundTitle', 'imageKey', 'entryMethod', 'ticketStart', 'ticketCount', 'creditGrantedCents', 'paidCents', 'status', 'winningTicketNumber', 'createdAt', 'updatedAt']) &&
+                         isValidUserEntry(incoming(), userId) &&
+                         existsAfter(/databases/$(database)/documents/rounds/$(incoming().roundId));
+
+        allow update: if isSignedIn() && isValidId(userId) && isValidId(entryId) &&
+                         isValidUserEntry(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().roundId == existing().roundId &&
+                         incoming().createdAt == existing().createdAt && (
+                           isAdmin() || (
+                             isOwner(userId) &&
+                             existing().status in ['ONGOING', 'PENDING_REVEAL', 'WON'] &&
+                             incoming().status in ['PENDING_REVEAL', 'WON', 'NOT_WON', 'CLAIMED'] &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'winningTicketNumber', 'updatedAt'])
+                           )
+                         );
+
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(entryId);
+      }
+
+      match /orders/{orderId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(orderId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(orderId) && isOwner(userId) &&
+                         incoming().status == 'CONFIRMED' &&
+                         incoming().keys().hasAll(['userId', 'itemId', 'itemTitle', 'imageKey', 'creditUsedCents', 'shippingAddressSummary', 'status', 'trackingNumber', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'itemId', 'itemTitle', 'imageKey', 'creditUsedCents', 'shippingAddressSummary', 'status', 'trackingNumber', 'createdAt', 'updatedAt']) &&
+                         isValidStoreOrder(incoming(), userId) &&
+                         existsAfter(/databases/$(database)/documents/store_items/$(incoming().itemId));
+
+        allow update: if isAdmin() && isValidId(userId) && isValidId(orderId) &&
+                         isValidStoreOrder(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt;
+
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(orderId);
+      }
+
+      match /claims/{claimId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(claimId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(claimId) && isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'entryId', 'roundId', 'roundTitle', 'claimType', 'creditExchangeCents', 'recipientName', 'phone', 'country', 'stateProvince', 'city', 'postalCode', 'streetAddress', 'carrier', 'trackingNumber', 'logisticsStatus', 'reviewSubmitted', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'entryId', 'roundId', 'roundTitle', 'claimType', 'creditExchangeCents', 'recipientName', 'phone', 'country', 'stateProvince', 'city', 'postalCode', 'streetAddress', 'carrier', 'trackingNumber', 'logisticsStatus', 'reviewSubmitted', 'createdAt', 'updatedAt']) &&
+                         isValidPrizeClaim(incoming(), userId) &&
+                         existsAfter(/databases/$(database)/documents/users/$(userId)/entries/$(incoming().entryId));
+
+        allow update: if isSignedIn() && isValidId(userId) && isValidId(claimId) &&
+                         isValidPrizeClaim(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().entryId == existing().entryId &&
+                         incoming().createdAt == existing().createdAt && (
+                           isAdmin() || (
+                             isOwner(userId) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['logisticsStatus', 'reviewSubmitted', 'updatedAt'])
+                           )
+                         );
+
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(claimId);
+      }
+    }
+
+    match /rounds/{roundId} {
+      allow get: if isSignedIn() && isValidId(roundId) && (existing().visibility == 'PUBLIC' || isAdmin());
+      allow list: if isSignedIn() && (existing().visibility == 'PUBLIC' || isAdmin());
+
+      allow create: if isAdmin() && isValidId(roundId) &&
+                       incoming().keys().hasAll(['title', 'subtitle', 'category', 'imageKey', 'msrpCents', 'procurementCostCents', 'voucherPackPriceCents', 'voucherCreditCents', 'ticketsPerPack', 'totalShares', 'soldShares', 'perUserCap', 'roundNumber', 'autoRestock', 'status', 'visibility', 'valueA', 'valueB', 'externalSourceLabel', 'externalSourceUrl', 'winningTicketNumber', 'winnerUserId', 'winnerAlias', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'subtitle', 'category', 'imageKey', 'msrpCents', 'procurementCostCents', 'voucherPackPriceCents', 'voucherCreditCents', 'ticketsPerPack', 'totalShares', 'soldShares', 'perUserCap', 'roundNumber', 'autoRestock', 'status', 'visibility', 'valueA', 'valueB', 'externalSourceLabel', 'externalSourceUrl', 'winningTicketNumber', 'winnerUserId', 'winnerAlias', 'createdAt', 'updatedAt']) &&
+                       isValidDropRound(incoming());
+
+      allow update: if isSignedIn() && isValidId(roundId) && isValidDropRound(incoming()) &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() || (
+                           existing().status == 'ACTIVE' &&
+                           incoming().msrpCents == existing().msrpCents &&
+                           incoming().procurementCostCents == existing().procurementCostCents &&
+                           incoming().voucherPackPriceCents == existing().voucherPackPriceCents &&
+                           incoming().voucherCreditCents == existing().voucherCreditCents &&
+                           incoming().ticketsPerPack == existing().ticketsPerPack &&
+                           incoming().totalShares == existing().totalShares &&
+                           incoming().visibility == existing().visibility &&
+                           incoming().soldShares > existing().soldShares &&
+                           incoming().soldShares <= existing().soldShares + 20 &&
+                           incoming().soldShares <= existing().totalShares &&
+                           (
+                             (incoming().soldShares < existing().totalShares &&
+                              incoming().status == 'ACTIVE' &&
+                              incoming().diff(existing()).affectedKeys().hasOnly(['soldShares', 'updatedAt'])) ||
+                             (incoming().soldShares == existing().totalShares &&
+                              incoming().status in ['PENDING_REVEAL', 'REVEALED'] &&
+                              incoming().diff(existing()).affectedKeys().hasOnly(['soldShares', 'status', 'valueA', 'valueB', 'winningTicketNumber', 'winnerUserId', 'winnerAlias', 'updatedAt']))
+                           )
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidId(roundId);
+
+      match /audit_records/{recordId} {
+        allow get: if isSignedIn() && isValidId(roundId) && isValidId(recordId) && (existing().auditVisibility == 'PUBLIC' || isAdmin());
+        allow list: if isSignedIn() && isValidId(roundId) && (existing().auditVisibility == 'PUBLIC' || isAdmin());
+
+        allow create: if isSignedIn() && isValidId(roundId) && isValidId(recordId) &&
+                         (incoming().userId == request.auth.uid || isAdmin()) &&
+                         incoming().keys().hasAll(['roundId', 'userId', 'alias', 'ticketNumber', 'timestampDisplay', 'timeFactorValue', 'entryMethod', 'auditVisibility', 'createdAt']) &&
+                         incoming().keys().hasOnly(['roundId', 'userId', 'alias', 'ticketNumber', 'timestampDisplay', 'timeFactorValue', 'entryMethod', 'auditVisibility', 'createdAt']) &&
+                         isValidAuditRecord(incoming(), roundId) &&
+                         existsAfter(/databases/$(database)/documents/rounds/$(roundId));
+
+        allow update, delete: if isAdmin() && isValidId(roundId) && isValidId(recordId);
+      }
+    }
+
+    match /store_items/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId) && (existing().catalogVisibility == 'PUBLIC' || isAdmin());
+      allow list: if isSignedIn() && (existing().catalogVisibility == 'PUBLIC' || isAdmin());
+
+      allow create: if isAdmin() && isValidId(itemId) &&
+                       incoming().keys().hasAll(['title', 'description', 'category', 'imageKey', 'creditCostCents', 'stockCount', 'catalogVisibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'description', 'category', 'imageKey', 'creditCostCents', 'stockCount', 'catalogVisibility', 'createdAt', 'updatedAt']) &&
+                       isValidStoreItem(incoming());
+
+      allow update: if isSignedIn() && isValidId(itemId) && isValidStoreItem(incoming()) &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() || (
+                           incoming().stockCount == existing().stockCount - 1 &&
+                           incoming().stockCount >= 0 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['stockCount', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    match /reviews/{reviewId} {
+      allow get: if isSignedIn() && isValidId(reviewId) && (existing().moderationStatus == 'APPROVED' || existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().moderationStatus == 'APPROVED' || isAdmin());
+
+      allow create: if isSignedIn() && isValidId(reviewId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().moderationStatus == 'APPROVED' &&
+                       incoming().keys().hasAll(['userId', 'authorAlias', 'roundTitle', 'rating', 'comment', 'photoLabel', 'moderationStatus', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'authorAlias', 'roundTitle', 'rating', 'comment', 'photoLabel', 'moderationStatus', 'createdAt']) &&
+                       isValidReview(incoming());
+
+      allow update, delete: if isAdmin() && isValidId(reviewId);
+    }
+
+    match /risk_events/{eventId} {
+      allow get: if isAdmin() && isValidId(eventId);
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() && isValidId(eventId) &&
+                       incoming().keys().hasAll(['userId', 'userAlias', 'eventType', 'severity', 'summary', 'resolution', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'userAlias', 'eventType', 'severity', 'summary', 'resolution', 'createdAt', 'updatedAt']) &&
+                       isValidRiskEvent(incoming());
+
+      allow update: if isAdmin() && isValidId(eventId) &&
+                       isValidRiskEvent(incoming()) &&
+                       incoming().createdAt == existing().createdAt;
+
+      allow delete: if isAdmin() && isValidId(eventId);
+    }
+  }
+}
